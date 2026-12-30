@@ -113,6 +113,12 @@ Notes on toolchains:
   `mingw-w64-x86_64-binutils` + `libiconv` + `gettext-runtime` + `zlib` + `zstd` (or a full MinGW-w64 on
   `PATH`) is enough.
 
+## Roadmap
+
+- **v1.2** — tray menu support: run in the background with a notification-area icon (show dashboard, open settings,
+  toggle hotspot, quit) instead of only the fullscreen window.
+  *Not started yet — current release is v0.1.1.*
+
 ## Licence
 
 MIT (see [`LICENSE`](LICENSE)). Bundled fonts: SIL OFL 1.1. Not affiliated with Adobe or Fort Foundry.
