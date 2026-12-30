@@ -1,0 +1,317 @@
+use std::path::PathBuf;
+use std::sync::mpsc::{channel, Receiver, Sender};
+use std::thread;
+use std::time::{Duration, Instant};
+
+use eframe::egui;
+
+use crate::model::Snapshot;
+use crate::qr::{self, QrMatrix};
+use crate::scripts;
+use crate::theme::THEMES;
+use crate::ui;
+
+/// Standard Windows Mobile Hotspot limit, and the "bump it up" limit.
+pub const MAX_PEERS_STANDARD: u32 = 8;
+pub const MAX_PEERS_BUMPED: u32 = 12;
+
+/// A settings change requested from the settings overlay.
+#[derive(Debug, Clone)]
+pub enum Action {
+    SetSsid(String),
+    SetPassword(String),
+    SetMaxPeers(u32),
+    /// "on" | "off"
+    SetEnabled(String),
+}
+
+pub struct ApplyOutcome {
+    pub ok: bool,
+    pub message: String,
+    pub snapshot: Option<Snapshot>,
+}
+
+pub struct ShowspotApp {
+    pub snapshot: Snapshot,
+    pub last_error: Option<String>,
+    pub windowed: bool,
+
+    pub theme_index: usize,
+    pub qr: Option<QrMatrix>,
+    qr_payload: String,
+
+    pub settings_open: bool,
+    pub edit_ssid: String,
+    pub edit_password: String,
+    pub edit_max: u32,
+    pub applying: bool,
+    pub apply_message: Option<(bool, String)>,
+
+    poll_rx: Receiver<Result<Snapshot, String>>,
+    apply_rx: Receiver<ApplyOutcome>,
+    apply_tx: Sender<ApplyOutcome>,
+    ctx: egui::Context,
+
+    started_at: Instant,
+    fullscreen_sent: bool,
+    fullscreen_done: bool,
+}
+
+fn config_path() -> Option<PathBuf> {
+    let base = std::env::var_os("APPDATA")?;
+    Some(PathBuf::from(base).join("Showspot").join("config.json"))
+}
+
+fn load_theme_index() -> usize {
+    let Some(path) = config_path() else { return 0 };
+    let Ok(raw) = std::fs::read_to_string(path) else { return 0 };
+    let Ok(value) = serde_json::from_str::<serde_json::Value>(&raw) else { return 0 };
+    let id = value.get("theme").and_then(|v| v.as_str()).unwrap_or("");
+    THEMES.iter().position(|t| t.id == id).unwrap_or(0)
+}
+
+fn save_theme_index(index: usize) {
+    let Some(path) = config_path() else { return };
+    if let Some(dir) = path.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let id = THEMES.get(index).map(|t| t.id).unwrap_or("sunset");
+    let _ = std::fs::write(path, format!("{{\"theme\":\"{id}\"}}\n"));
+}
+
+impl ShowspotApp {
+    pub fn new(cc: &eframe::CreationContext<'_>, windowed: bool) -> Self {
+        crate::fonts::install(&cc.egui_ctx);
+        keep_awake();
+
+        let (poll_tx, poll_rx) = channel::<Result<Snapshot, String>>();
+        let poll_ctx = cc.egui_ctx.clone();
+        thread::spawn(move || loop {
+            let result = scripts::run_collect();
+            if poll_tx.send(result).is_err() {
+                break;
+            }
+            // Wake the UI even if the window manager is not giving us timers.
+            poll_ctx.request_repaint();
+            thread::sleep(Duration::from_millis(2500));
+        });
+
+        let (apply_tx, apply_rx) = channel::<ApplyOutcome>();
+
+        Self {
+            snapshot: Snapshot::default(),
+            last_error: None,
+            windowed,
+            theme_index: load_theme_index(),
+            qr: None,
+            qr_payload: String::new(),
+            settings_open: false,
+            edit_ssid: String::new(),
+            edit_password: String::new(),
+            edit_max: 8,
+            applying: false,
+            apply_message: None,
+            poll_rx,
+            apply_rx,
+            apply_tx,
+            ctx: cc.egui_ctx.clone(),
+            started_at: Instant::now(),
+            fullscreen_sent: false,
+            fullscreen_done: false,
+        }
+    }
+
+    /// Some desktop shells ignore the creation-time fullscreen request, so ask
+    /// again once the event loop runs and fall back to covering the monitor
+    /// manually (borderless, always on top) if that still does not stick.
+    fn setup_window(&mut self, ctx: &egui::Context) {
+        if self.windowed || self.fullscreen_done {
+            return;
+        }
+        let elapsed = self.started_at.elapsed();
+        let (inner_rect, monitor, fullscreen) = ctx.input(|i| {
+            let viewport = i.viewport();
+            (viewport.inner_rect, viewport.monitor_size, viewport.fullscreen)
+        });
+
+        // Trust what the window actually covers, not the fullscreen flag: some
+        // desktop shells accept the flag and leave the window at its old size.
+        if let (Some(rect), Some(monitor)) = (inner_rect, monitor) {
+            if monitor.x > 1.0 && monitor.y > 1.0 && rect.width() >= monitor.x - 1.0 && rect.height() >= monitor.y - 1.0 {
+                self.fullscreen_done = true;
+                return;
+            }
+        }
+
+        if elapsed > Duration::from_millis(250) && !self.fullscreen_sent {
+            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
+            self.fullscreen_sent = true;
+        }
+        if elapsed > Duration::from_millis(1500) && fullscreen.is_some() {
+            if let Some(monitor) = monitor {
+                if monitor.x > 1.0 && monitor.y > 1.0 {
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(false));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(0.0, 0.0)));
+                    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(monitor));
+                    self.fullscreen_done = true;
+                }
+            }
+        }
+        if elapsed < Duration::from_millis(2500) {
+            ctx.request_repaint();
+        }
+    }
+
+    pub fn current_theme(&self) -> &'static crate::theme::Theme {
+        &THEMES[self.theme_index % THEMES.len()]
+    }
+
+    pub fn set_theme(&mut self, index: usize) {
+        self.theme_index = index % THEMES.len();
+        save_theme_index(self.theme_index);
+    }
+
+    pub fn open_settings(&mut self) {
+        self.settings_open = true;
+        self.apply_message = None;
+        self.edit_ssid = self.snapshot.hotspot.ssid.clone();
+        self.edit_password = self.snapshot.hotspot.passphrase.clone();
+        self.edit_max = if self.snapshot.hotspot.max_clients > 0 {
+            self.snapshot.hotspot.max_clients
+        } else {
+            8
+        };
+    }
+
+    pub fn start_apply(&mut self, actions: Vec<Action>) {
+        if self.applying || actions.is_empty() {
+            return;
+        }
+        self.applying = true;
+        self.apply_message = None;
+        let tx = self.apply_tx.clone();
+        let ctx = self.ctx.clone();
+        thread::spawn(move || {
+            let mut ok = true;
+            let mut messages: Vec<String> = Vec::new();
+            for action in actions {
+                match scripts::run_action(&action) {
+                    Ok(result) => {
+                        if !result.ok {
+                            ok = false;
+                        }
+                        let mut msg = result.message;
+                        if result.ok && !result.registry_written && !result.registry_error.is_empty() {
+                            msg.push_str(" (registry value not written - run Showspot as admin to mirror it)");
+                        }
+                        if !msg.is_empty() {
+                            messages.push(msg);
+                        }
+                    }
+                    Err(err) => {
+                        ok = false;
+                        messages.push(err);
+                    }
+                }
+            }
+            let snapshot = scripts::run_collect().ok();
+            let _ = tx.send(ApplyOutcome {
+                ok,
+                message: messages.join("  "),
+                snapshot,
+            });
+            ctx.request_repaint();
+        });
+    }
+
+    /// Applies whatever the user edited in the settings overlay.
+    pub fn apply_edits(&mut self) {
+        let mut actions = Vec::new();
+        let ssid = self.edit_ssid.trim().to_string();
+        let password = self.edit_password.trim().to_string();
+        if ssid != self.snapshot.hotspot.ssid {
+            actions.push(Action::SetSsid(ssid));
+        }
+        if password != self.snapshot.hotspot.passphrase {
+            actions.push(Action::SetPassword(password));
+        }
+        if self.edit_max != self.snapshot.hotspot.max_clients {
+            actions.push(Action::SetMaxPeers(
+                self.edit_max.clamp(1, MAX_PEERS_BUMPED),
+            ));
+        }
+        if actions.is_empty() {
+            self.apply_message = Some((true, "Nothing changed.".into()));
+            return;
+        }
+        self.start_apply(actions);
+    }
+}
+impl ShowspotApp {
+    fn pump(&mut self) {
+        while let Ok(result) = self.poll_rx.try_recv() {
+            match result {
+                Ok(snapshot) => {
+                    self.last_error = None;
+                    if snapshot.generated_at != self.snapshot.generated_at {
+                        self.snapshot = snapshot;
+                    }
+                }
+                Err(err) => self.last_error = Some(err),
+            }
+        }
+        while let Ok(outcome) = self.apply_rx.try_recv() {
+            self.applying = false;
+            self.apply_message = Some((outcome.ok, outcome.message));
+            if let Some(snapshot) = outcome.snapshot {
+                self.snapshot = snapshot;
+            }
+            if outcome.ok {
+                self.edit_ssid = self.snapshot.hotspot.ssid.clone();
+                self.edit_password = self.snapshot.hotspot.passphrase.clone();
+                if self.snapshot.hotspot.max_clients > 0 {
+                    self.edit_max = self.snapshot.hotspot.max_clients;
+                }
+            }
+        }
+        let payload = self.snapshot.hotspot.qr_payload.clone();
+        if payload != self.qr_payload {
+            self.qr = qr::build(&payload);
+            self.qr_payload = payload;
+        }
+    }
+}
+
+impl eframe::App for ShowspotApp {
+    fn update(&mut self, ctx: &egui::Context, _frame: &mut eframe::Frame) {
+        self.setup_window(ctx);
+        self.pump();
+
+        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+            if self.settings_open {
+                self.settings_open = false;
+            } else {
+                ctx.send_viewport_cmd(egui::ViewportCommand::Close);
+            }
+        }
+
+        ui::draw(self, ctx);
+        ctx.request_repaint_after(Duration::from_millis(400));
+    }
+}
+
+#[link(name = "kernel32")]
+extern "system" {
+    fn SetThreadExecutionState(flags: u32) -> u32;
+}
+
+/// Keeps the display awake while the idle dashboard is on screen.
+fn keep_awake() {
+    const ES_CONTINUOUS: u32 = 0x8000_0000;
+    const ES_SYSTEM_REQUIRED: u32 = 0x0000_0001;
+    const ES_DISPLAY_REQUIRED: u32 = 0x0000_0002;
+    unsafe {
+        SetThreadExecutionState(ES_CONTINUOUS | ES_SYSTEM_REQUIRED | ES_DISPLAY_REQUIRED);
+    }
+}

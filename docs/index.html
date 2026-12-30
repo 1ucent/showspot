@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Showspot — the fullscreen idle screen for Windows Mobile Hotspot</title>
+  <meta name="description" content="Showspot turns your Windows laptop into a beautiful hotspot sign: SSID, transparent QR code, connected devices, data statistics and auto-detected machine info — fullscreen, whenever you are broadcasting.">
+  <meta property="og:title" content="Showspot">
+  <meta property="og:description" content="A minimalistic fullscreen idle screen for Windows Mobile Hotspot.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header class="hero">
+    <nav class="nav">
+      <a class="brand" href="#top">SHOWSPOT</a>
+      <div class="nav-links">
+        <a href="#features">Features</a>
+        <a href="#errors">Error codes</a>
+        <a href="#how">How it works</a>
+        <a href="#download">Download</a>
+        <a class="gh" href="https://github.com/1ucent/showspot">GitHub ↗</a>
+      </div>
+    </nav>
+
+    <div class="hero-inner" id="top">
+      <p class="kicker">Windows · Rust · fullscreen idle UI</p>
+      <h1>MY SSID IS: YOURS</h1>
+      <p class="tagline">A minimalistic fullscreen screen that appears whenever your laptop is broadcasting its
+        Wi-Fi hotspot — the network name, a stylised transparent QR code, who is connected, how much data they
+        used, and auto-detected machine info. All in one glance, from across the room.</p>
+      <div class="cta">
+        <a class="btn primary" href="https://github.com/1ucent/showspot/releases/latest">Download for Windows</a>
+        <a class="btn ghost" href="https://github.com/1ucent/showspot">Read the source</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <section class="shot">
+      <img src="assets/screenshot.png" alt="Showspot dashboard showing SSID, QR code, connected devices, data statistics and machine info">
+    </section>
+
+    <section id="features" class="section">
+      <h2>WHAT'S ON THE SCREEN</h2>
+      <div class="grid">
+        <article class="card">
+          <h3>MY SSID IS:</h3>
+          <p>The hotspot name in giant condensed type, plus the parent network the laptop is repeating so guests know what they are joining.</p>
+        </article>
+        <article class="card">
+          <h3>TRANSPARENT QR</h3>
+          <p>A rounded-dot QR code generated from the live <code>WIFI:T:WPA;S:…;P:…;;</code> payload, tinted with the active theme. Point a phone camera, done.</p>
+        </article>
+        <article class="card">
+          <h3>CONNECTED DEVICES</h3>
+          <p>Friendly host name and MAC address of every peer, straight from the Windows tethering service.</p>
+        </article>
+        <article class="card">
+          <h3>DATA STATISTICS</h3>
+          <p>A pie chart of estimated per-device traffic, tracked from the hotspot interface's own byte counters.</p>
+        </article>
+        <article class="card">
+          <h3>MORE INFO</h3>
+          <p>Wi-Fi adapter, link speed, driver, system uptime, computer model, hotspot password and max peer count — all auto-detected, nothing hard-coded.</p>
+        </article>
+        <article class="card">
+          <h3>SETTINGS</h3>
+          <p>Click <em>Click here for settings</em>: switch themes, rename the network, change the password, change the device limit (writes <code>WifiMaxPeers</code>), hit <strong>BUMP IT UP</strong> to push that limit to 12, and turn the hotspot on or off.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="themes" class="section alt">
+      <h2>SEVEN THEMES, AUTO CONTRAST</h2>
+      <p class="lead">Every theme is a gradient. Showspot measures the gradient's luminance and picks white or
+        near-black text — whichever is more visible — then tints the QR code, pie chart and cards to match.</p>
+      <div class="themes">
+        <div class="theme t-sunset"><span>Sunset</span></div>
+        <div class="theme t-lagoon"><span>Lagoon</span></div>
+        <div class="theme t-sakura"><span>Sakura</span></div>
+        <div class="theme t-citrus"><span>Citrus</span></div>
+        <div class="theme t-midnight"><span>Midnight</span></div>
+        <div class="theme t-meadow"><span>Meadow</span></div>
+        <div class="theme t-graphite"><span>Graphite</span></div>
+      </div>
+    </section>
+
+    <section id="errors" class="section">
+      <h2>WHEN THERE IS NO BROADCAST</h2>
+      <p class="lead">If the hotspot is not on, Showspot does not just go black — it shows the same look with a
+        big status word and the reason code, so anyone standing next to the laptop knows what happened.</p>
+      <table class="codes">
+        <thead><tr><th>Code</th><th>Screen</th><th>What it means</th></tr></thead>
+        <tbody>
+          <tr><td>1</td><td><code>WIFI OFF</code></td><td>WIFI IS DISABLED, ASK THE OWNER TO ENABLE IT!</td></tr>
+          <tr><td>2</td><td><code>NETWORK ERROR</code></td><td>FAILED TO INITIALIZE NETWORK (2)</td></tr>
+          <tr><td>3</td><td><code>WIFI OFF</code></td><td>PARENT WIFI NETWORK IS UNAVAILABLE (3)</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="how" class="section alt">
+      <h2>HOW IT WORKS</h2>
+      <p class="lead">Showspot is a small Rust + egui app. Everything on screen is filled in by the PowerShell
+        scripts in <code>scripts/</code>, using the official WinRT tethering API
+        (<code>NetworkOperatorTetheringManager</code>) and a pinch of registry.</p>
+      <div class="grid">
+        <article class="card">
+          <h3>scripts/collect.ps1</h3>
+          <p>Called on a loop by the app. Runs the four collectors and prints one JSON snapshot:
+            <code>status</code>, <code>hotspot</code>, <code>info</code>, <code>stats</code>.</p>
+        </article>
+        <article class="card">
+          <h3>status.ps1 · hotspot.ps1</h3>
+          <p>Broadcast state and error code, SSID, passphrase, QR payload and the connected peers (MAC, host
+            name, IPv4).</p>
+        </article>
+        <article class="card">
+          <h3>info.ps1 · stats.ps1</h3>
+          <p>Adapter, driver, link speed, uptime, computer model, Windows version, password, max peers — and the
+            per-peer traffic ledger behind the pie chart.</p>
+        </article>
+        <article class="card">
+          <h3>set-ssid · set-password · set-max-peers · set-enabled</h3>
+          <p>Settings writers. SSID and password go through WinRT and are mirrored to
+            <code>HKLM\SYSTEM\CurrentControlSet\Services\icssvc\Settings</code>. The device limit is the registry
+            value <code>WifiMaxPeers</code> (1–8, or 9–12 with the BUMP IT UP mode) — it needs an elevated process.</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="fonts" class="section">
+      <h2>ABOUT THE FONTS</h2>
+      <p class="lead">The concept art uses <strong>Abolition</strong> (Fort Foundry) for the headlines and
+        <strong>Carlmax</strong> for the small text — both are Adobe Fonts licences, so Showspot does not ship
+        them. Instead it bundles two open-licensed lookalikes: <strong>Anton</strong> for headings and
+        <strong>Barlow Condensed</strong> for body copy (SIL Open Font License, files in
+        <code>assets/fonts</code>).</p>
+      <p class="lead">Got a licence for the real thing? Drop <code>abolition.otf</code> / <code>carlmax.ttf</code>
+        into <code>assets/fonts</code> next to the exe and Showspot picks them up automatically — no rebuild.</p>
+    </section>
+
+    <section id="download" class="section alt">
+      <h2>DOWNLOAD</h2>
+      <p class="lead">Windows 10 or 11 with Mobile Hotspot support (a Wi-Fi adapter that speaks Wi-Fi Direct,
+        like the Intel AX201 in the reference laptop). Grab the latest build from
+        <a href="https://github.com/1ucent/showspot/releases/latest">GitHub Releases</a>, unzip it and run
+        <code>showspot.exe</code>.</p>
+      <ul class="bullets">
+        <li><strong>Fullscreen</strong> by default — <code>showspot.exe --windowed</code> for a normal window.</li>
+        <li><strong>Esc</strong> closes the settings panel, then Showspot.</li>
+        <li><strong>Settings</strong>: click <em>Click here for settings</em> on the dashboard (or on an error screen).</li>
+        <li><strong>Admin tip</strong>: run as administrator (or use <em>Relaunch as admin</em> in settings) to write
+          the registry values <code>SSID</code>, <code>Passphrase</code> and <code>WifiMaxPeers</code>.</li>
+        <li><strong>From source</strong>: <code>cargo build --release</code> with Rust (the repo ships the app, the
+          scripts and the bundled OFL fonts).</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <p>Showspot · MIT licensed · <a href="https://github.com/1ucent/showspot">github.com/1ucent/showspot</a> · hosted on GitHub Pages at <span>showspot.novaris.icu</span></p>
+    <p class="tiny">Bundled fonts: Anton &amp; Barlow Condensed (SIL OFL 1.1). Not affiliated with Adobe or Fort Foundry.</p>
+  </footer>
+</body>
+</html>
