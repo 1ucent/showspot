@@ -147,9 +147,13 @@
       <h2>DOWNLOAD</h2>
       <p class="lead">Windows 10 or 11 with Mobile Hotspot support (a Wi-Fi adapter that speaks Wi-Fi Direct,
         like the Intel AX201 in the reference laptop). Grab the latest build from
-        <a href="https://github.com/1ucent/showspot/releases/latest">GitHub Releases</a>, unzip it and run
-        <code>showspot.exe</code>.</p>
+        <a href="https://github.com/1ucent/showspot/releases/latest">GitHub Releases</a>:</p>
       <ul class="bullets">
+        <li><strong>Installer</strong> — run <code>ShowspotSetup-&lt;version&gt;.exe</code>: per-user install to
+          <code>%LOCALAPPDATA%\Programs\Showspot</code> (no admin needed), Start Menu + optional desktop shortcut,
+          an uninstall entry in <em>Settings → Apps</em>, and an optional “start when I sign in”.</li>
+        <li><strong>Silent install</strong> — <code>ShowspotSetup.exe --silent --desktop --startup --log install.log</code>.</li>
+        <li><strong>Portable</strong> — or unzip <code>showspot-&lt;version&gt;-windows-x64.zip</code> anywhere and run <code>showspot.exe</code>.</li>
         <li><strong>Fullscreen</strong> by default — <code>showspot.exe --windowed</code> for a normal window.</li>
         <li><strong>Esc</strong> closes the settings panel, then Showspot.</li>
         <li><strong>Settings</strong>: click <em>Click here for settings</em> on the dashboard (or on an error screen).</li>
@@ -158,6 +162,9 @@
         <li><strong>From source</strong>: <code>cargo build --release</code> with Rust (the repo ships the app, the
           scripts and the bundled OFL fonts).</li>
       </ul>
+      <figure class="setup-shot">
+        <img src="assets/screenshot-setup.png" alt="Showspot Setup installer window">
+      </figure>
     </section>
   </main>
 

@@ -167,6 +167,9 @@ code {
 .bullets { font-size: 20px; padding-left: 22px; }
 .bullets li { margin-bottom: 8px; }
 
+.setup-shot { margin: 28px 0 0; max-width: 680px; }
+.setup-shot img { width: 100%; display: block; border-radius: 16px; box-shadow: 0 22px 46px rgba(60, 30, 10, 0.22); }
+
 footer {
   background: #1a1a1e;
   color: #f4efe6;

@@ -81,6 +81,29 @@ Both are under the SIL Open Font License 1.1 (licence texts included). To use th
 `abolition.otf/ttf` and `carlmax.ttf` into `assets/fonts` next to the exe (or into the repo's `assets/fonts`
 when running from source) — Showspot prefers them automatically, no rebuild needed.
 
+## Install
+
+Download **`ShowspotSetup-<version>.exe`** from [GitHub Releases](https://github.com/1ucent/showspot/releases/latest)
+and run it. The setup is a small GUI (same theme as the app) that:
+
+- installs per-user to `%LOCALAPPDATA%\Programs\Showspot` — **no administrator rights needed**
+- writes the app, `scripts\` and `assets\fonts\` plus `uninstall.ps1` into the install folder
+- creates Start Menu shortcuts (`Showspot`, `Uninstall Showspot`) and optionally a desktop shortcut
+- registers an uninstall entry in *Settings → Apps* (and `HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\Showspot`)
+- optional **Start Showspot when I sign in** (`HKCU\...\Run\Showspot`)
+- optional **Launch Showspot after install**
+
+It also runs headless:
+
+```powershell
+ShowspotSetup-0.2.0.exe --silent --dir "D:\Apps\Showspot" --desktop --log install.log
+```
+
+`--startup` and `--launch` are accepted too; exit code 0 = success, the `--log` file lists each step.
+
+Prefer a zip? The release also ships `showspot-<version>-windows-x64.zip` — unzip it anywhere and run
+`showspot.exe` (keep `scripts\` and `assets\` next to the exe).
+
 ## Running
 
 ```powershell
@@ -117,7 +140,7 @@ Notes on toolchains:
 
 - **v1.2** — tray menu support: run in the background with a notification-area icon (show dashboard, open settings,
   toggle hotspot, quit) instead of only the fullscreen window.
-  *Not started yet — current release is v0.1.1.*
+  *Not started yet — current release is v0.2.0 (adds the installer).*
 
 ## Licence
 

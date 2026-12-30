@@ -1,6 +1,10 @@
+[workspace]
+members = [".", "installer"]
+resolver = "2"
+
 [package]
 name = "showspot"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2021"
 description = "Minimalistic fullscreen idle dashboard for Windows Mobile Hotspot"
 license = "MIT"
