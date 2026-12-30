@@ -1,0 +1,116 @@
+# Showspot
+
+**A minimalistic fullscreen idle screen for Windows Mobile Hotspot.**
+
+When your laptop is broadcasting its Wi-Fi hotspot, Showspot takes over the screen and shows everything a
+guest needs at a glance: the network name, a stylised transparent QR code, who is connected, how much data
+they used, and auto-detected machine info. When the hotspot is off, it shows the "WIFI OFF" screen with a
+reason code instead.
+
+> Site: **https://showspot.novaris.icu** · Code: **https://github.com/1ucent/showspot**
+
+![Showspot dashboard](docs/assets/screenshot.png)
+
+## What's on the screen
+
+| Panel | Filled in by | Contents |
+| --- | --- | --- |
+| `MY SSID IS: …` | `scripts/hotspot.ps1` | hotspot SSID, the parent network being repeated, a rounded-dot **transparent QR code** (`WIFI:T:WPA;S:…;P:…;;`) tinted with the theme |
+| `CONNECTED DEVICES:` | `scripts/hotspot.ps1` | device count + each peer's host name and MAC address |
+| `DATA STATISTICS` | `scripts/stats.ps1` | pie chart + legend of estimated per-device traffic |
+| `MORE INFO` | `scripts/info.ps1` | Wi-Fi adapter, link speed, driver, uptime, computer model, Windows version, hotspot password, max peer connections — **all auto-detected** |
+| Error screen | `scripts/status.ps1` | big status + error code when not broadcasting |
+
+## Error codes
+
+| Code | Title | Subtitle |
+| --- | --- | --- |
+| 1 | `WIFI OFF` | `WIFI IS DISABLED, ASK THE OWNER TO ENABLE IT!` |
+| 2 | `NETWORK ERROR` | `FAILED TO INITIALIZE NETWORK (2)` |
+| 3 | `WIFI OFF` | `PARENT WIFI NETWORK IS UNAVAILABLE (3)` |
+
+## Settings
+
+Click **Click here for settings** (on the dashboard or on an error screen) to open the overlay:
+
+- **Theme** — 7 gradients (`Sunset`, `Lagoon`, `Sakura`, `Citrus`, `Midnight`, `Meadow`, `Graphite`). Text turns
+  white or near-black automatically, whichever is more visible on the gradient; the QR fill and pie colours
+  follow the theme. The choice is saved to `%APPDATA%\Showspot\config.json`.
+- **Hotspot name (SSID)** / **Password** — applied live through WinRT
+  (`NetworkOperatorTetheringManager.ConfigureAccessPointAsync`) and mirrored into the registry values
+  `SSID` / `Passphrase`.
+- **Max connected devices (1–8)** — Windows has no API for this one, so it is written straight to
+  `HKLM\SYSTEM\CurrentControlSet\Services\icssvc\Settings\WifiMaxPeers` (DWORD) and the hotspot service is
+  restarted. **Needs administrator rights** — the settings panel offers *Relaunch as admin*.
+- **Turn hotspot on/off** — WinRT `StartTetheringAsync` / `StopTetheringAsync`.
+
+### Registry values used
+
+```
+HKLM\SYSTEM\CurrentControlSet\Services\icssvc\Settings
+  WifiMaxPeers                REG_DWORD   max connected devices (1-8)
+  SSID                        REG_SZ      hotspot name (mirror of WinRT config)
+  Passphrase                  REG_SZ      hotspot password (mirror of WinRT config)
+  PrivateConnectionSettings   REG_BINARY  ICS blob that actually holds SSID + passphrase
+  PreferredPublicInterface    REG_BINARY  GUID of the shared (Wi-Fi) adapter
+```
+
+More detail in [`scripts/README.md`](scripts/README.md).
+
+## Scripts
+
+Every placeholder is filled by a PowerShell script in [`scripts/`](scripts/README.md). The app runs
+`scripts/collect.ps1` on a loop in a background thread and parses the JSON snapshot it prints. You can run any
+script by hand to see exactly what the app sees:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File scripts\collect.ps1
+```
+
+## Fonts
+
+The concept art uses **Abolition** (Fort Foundry) for headings and **Carlmax** for the small text. Those are
+Adobe Fonts licences, so they are *not* bundled. Showspot ships open-licensed lookalikes instead:
+
+- headings: **Anton** (`assets/fonts/Anton-Regular.ttf`)
+- body: **Barlow Condensed** (`assets/fonts/BarlowCondensed-*.ttf`)
+
+Both are under the SIL Open Font License 1.1 (licence texts included). To use the real fonts, drop
+`abolition.otf/ttf` and `carlmax.ttf` into `assets/fonts` next to the exe (or into the repo's `assets/fonts`
+when running from source) — Showspot prefers them automatically, no rebuild needed.
+
+## Running
+
+```powershell
+showspot.exe             # fullscreen dashboard (Esc to quit)
+showspot.exe --windowed  # normal window, handy while developing
+```
+
+The app is a Rust + `eframe`/`egui` program. Release layout:
+
+```
+showspot.exe
+assets/fonts/...
+scripts/*.ps1
+```
+
+## Building from source
+
+Requirements: Rust (stable) and PowerShell 5.1 (built into Windows).
+
+```powershell
+cargo build --release
+# binary: target\release\showspot.exe
+```
+
+Notes on toolchains:
+
+- **MSVC toolchain** (`x86_64-pc-windows-msvc`) works out of the box if you have Visual Studio Build Tools.
+- **GNU toolchain** (`x86_64-pc-windows-gnu`) needs `as.exe` (GNU binutils) available to `dlltool`, because
+  current rustc generates the Windows system import libraries at build time. Installing MSYS2's
+  `mingw-w64-x86_64-binutils` + `libiconv` + `gettext-runtime` + `zlib` + `zstd` (or a full MinGW-w64 on
+  `PATH`) is enough.
+
+## Licence
+
+MIT (see [`LICENSE`](LICENSE)). Bundled fonts: SIL OFL 1.1. Not affiliated with Adobe or Fort Foundry.
