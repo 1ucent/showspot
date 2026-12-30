@@ -1,4 +1,5 @@
 /target
 /scratch
+/dist
 **/*.rs.bk
 *.pdb
