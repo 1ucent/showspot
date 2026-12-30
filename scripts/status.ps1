@@ -21,6 +21,7 @@ function Get-ShowspotStatus {
         parent_ssid     = ''
         computer_name   = $env:COMPUTERNAME
         elevated        = (Test-ShowspotElevated)
+        ultra_active    = (Test-Path (Join-Path $script:ShowspotDataDir 'ultra.json'))
     }
 
     $parent = @{ Connected = $false; Ssid = ''; ProfileName = '' }

@@ -36,6 +36,8 @@ pub enum Action {
     SetMaxPeers(u32),
     /// "on" | "off"
     SetEnabled(String),
+    /// "on" | "off" (strips the machine down to hotspot duty)
+    SetUltra(String),
 }
 
 pub struct ApplyOutcome {
@@ -59,6 +61,10 @@ pub struct ShowspotApp {
     pub edit_max: u32,
     pub applying: bool,
     pub apply_message: Option<(bool, String)>,
+    pub ultra_armed: bool,
+    pub ultra_armed_at: Option<Instant>,
+    ultra_on_start: bool,
+    ultra_started: bool,
 
     poll_rx: Receiver<Result<Snapshot, String>>,
     apply_rx: Receiver<ApplyOutcome>,
@@ -97,7 +103,7 @@ fn save_theme_index(index: usize) {
 }
 
 impl ShowspotApp {
-    pub fn new(cc: &eframe::CreationContext<'_>, windowed: bool) -> Self {
+    pub fn new(cc: &eframe::CreationContext<'_>, windowed: bool, ultra: bool) -> Self {
         crate::fonts::install(&cc.egui_ctx);
         keep_awake();
 
@@ -128,6 +134,10 @@ impl ShowspotApp {
             edit_max: 8,
             applying: false,
             apply_message: None,
+            ultra_armed: false,
+            ultra_armed_at: None,
+            ultra_on_start: ultra,
+            ultra_started: false,
             poll_rx,
             apply_rx,
             apply_tx,
@@ -398,9 +408,31 @@ impl eframe::App for ShowspotApp {
         } else if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             if self.settings_open {
                 self.settings_open = false;
+            } else if self.snapshot.status.ultra_active {
+                // Never exit while ultra mode is on: open settings so the user
+                // can leave ultra mode (which restores apps/services/explorer).
+                self.open_settings();
             } else {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+        }
+
+        // Ultra-mode arming expires after 8 s, and --ultra engages once on launch.
+        if self.ultra_armed {
+            if let Some(t0) = self.ultra_armed_at {
+                if t0.elapsed() > Duration::from_secs(8) {
+                    self.ultra_armed = false;
+                }
+            }
+        }
+        if self.ultra_on_start
+            && !self.ultra_started
+            && !self.applying
+            && self.intro_progress().is_none()
+            && !self.snapshot.generated_at.is_empty()
+        {
+            self.ultra_started = true;
+            self.start_apply(vec![Action::SetUltra("on".to_string())]);
         }
 
         // Idle polish: hide the mouse cursor on the fullscreen dashboard after 4s without input.

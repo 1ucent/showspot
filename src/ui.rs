@@ -770,36 +770,84 @@ fn draw_settings(app: &mut ShowspotApp, ui: &mut Ui, painter: &Painter, sp: &Spa
         let _ = cv.paragraph(196.0, 422.0, message, medium, 12.5, 15.0, 620.0, color);
     }
 
-    // ---------- elevation notice -------------------------------------------
+    // ---------- ultra mode + elevation --------------------------------------
+    let ultra_active = app.snapshot.status.ultra_active;
+    let armed = app.ultra_armed;
+    let ultra_rect = cv.rect(196.0, 470.0, 230.0, 36.0);
+    let ultra_hit = ui.interact(ultra_rect, ui.make_persistent_id("showspot-ultra"), Sense::click());
+    let u_fill = if ultra_active || armed {
+        if ultra_hit.hovered() {
+            Color32::from_rgb(228, 228, 238)
+        } else {
+            Color32::from_rgb(250, 250, 253)
+        }
+    } else if ultra_hit.hovered() {
+        Color32::from_rgba_unmultiplied(255, 255, 255, 56)
+    } else {
+        Color32::from_rgba_unmultiplied(255, 255, 255, 24)
+    };
+    let u_text = if ultra_active || armed {
+        Color32::from_rgb(20, 20, 24)
+    } else {
+        white
+    };
+    cv.fill_round(ultra_rect, 10.0, u_fill);
+    let ultra_label = if ultra_active {
+        "LEAVE ULTRA MODE"
+    } else if armed {
+        "CONFIRM: CLOSE EVERYTHING"
+    } else {
+        "ULTRA MODE"
+    };
+    let u_size = cv.fit(ultra_label, medium, 13.0, 8.5, 214.0);
+    cv.text(311.0, 488.0, Align2::CENTER_CENTER, ultra_label, medium, u_size, u_text);
+    if ultra_hit.hovered() {
+        ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
+    }
+    if ultra_hit.clicked() && !app.applying {
+        if ultra_active {
+            app.ultra_armed = false;
+            app.start_apply(vec![crate::app::Action::SetUltra("off".to_string())]);
+        } else if armed {
+            app.ultra_armed = false;
+            app.start_apply(vec![crate::app::Action::SetUltra("on".to_string())]);
+        } else {
+            app.ultra_armed = true;
+            app.ultra_armed_at = Some(std::time::Instant::now());
+        }
+    }
+
     if !app.snapshot.status.elevated {
-        let rel_rect = cv.rect(196.0, 474.0, 200.0, 32.0);
+        let rel_rect = cv.rect(440.0, 470.0, 180.0, 36.0);
         let rel_hit = ui.interact(rel_rect, ui.make_persistent_id("showspot-elevate"), Sense::click());
         cv.fill_round(
             rel_rect,
-            8.0,
+            10.0,
             if rel_hit.hovered() {
                 Color32::from_rgba_unmultiplied(255, 255, 255, 46)
             } else {
                 Color32::from_rgba_unmultiplied(255, 255, 255, 20)
             },
         );
-        cv.text(296.0, 490.0, Align2::CENTER_CENTER, "RELAUNCH AS ADMIN", medium, 12.0, white);
+        cv.text(530.0, 488.0, Align2::CENTER_CENTER, "RELAUNCH AS ADMIN", medium, 12.0, white);
         if rel_hit.hovered() {
             ui.ctx().set_cursor_icon(egui::CursorIcon::PointingHand);
         }
         if rel_hit.clicked() && crate::scripts::relaunch_elevated() {
             ui.ctx().send_viewport_cmd(egui::ViewportCommand::Close);
         }
-        cv.text(
-            410.0,
-            490.0,
-            Align2::LEFT_CENTER,
-            "Run as administrator to change the device limit (registry value WifiMaxPeers).",
-            medium,
-            11.0,
-            dim,
-        );
     }
+
+    let hint = if ultra_active {
+        "Ultra mode is ON - only Showspot is running. Leave it to restore apps, services and explorer."
+    } else if armed {
+        "Confirm: closes every other app, stops heavy services, turns off visual effects. Hotspot stays up."
+    } else if !app.snapshot.status.elevated {
+        "Run as administrator to change the device limit (WifiMaxPeers) and to use ultra mode."
+    } else {
+        "Ultra mode closes every other app, stops heavy services and disables visual effects."
+    };
+    cv.text(196.0, 512.0, Align2::LEFT_TOP, hint, medium, 10.5, dim);
 }
 
 /// First-start animation: the SHOWSPOT wordmark rises in over the gradient,

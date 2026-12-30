@@ -14,6 +14,7 @@ use eframe::egui;
 fn main() -> eframe::Result<()> {
     let args: Vec<String> = std::env::args().collect();
     let windowed = args.iter().any(|a| a == "--windowed" || a == "-w");
+    let ultra = args.iter().any(|a| a == "--ultra");
 
     let icon = egui::IconData {
         rgba: include_bytes!("../assets/icon/icon_256.rgba").to_vec(),
@@ -39,6 +40,6 @@ fn main() -> eframe::Result<()> {
     eframe::run_native(
         "Showspot",
         options,
-        Box::new(move |cc| Ok(Box::new(app::ShowspotApp::new(cc, windowed)))),
+        Box::new(move |cc| Ok(Box::new(app::ShowspotApp::new(cc, windowed, ultra)))),
     )
 }

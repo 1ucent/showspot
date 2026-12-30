@@ -94,6 +94,7 @@ pub fn run_action(action: &Action) -> Result<ApplyResult, String> {
         Action::SetPassword(value) => ("set-password.ps1", vec!["-Password".into(), value.clone()]),
         Action::SetMaxPeers(max) => ("set-max-peers.ps1", vec!["-Max".into(), max.to_string()]),
         Action::SetEnabled(state) => ("set-enabled.ps1", vec!["-State".into(), state.clone()]),
+        Action::SetUltra(state) => ("set-ultra.ps1", vec!["-State".into(), state.clone()]),
     };
     let out = run_powershell(&dir.join(script), &args)?;
     serde_json::from_str::<ApplyResult>(&out).map_err(|e| format!("could not parse {script} JSON: {e}"))

@@ -16,6 +16,7 @@ them by hand — each prints a single JSON object.
 | `set-password.ps1 -Password <pass>` | settings: hotspot password | WinRT `ConfigureAccessPointAsync` + registry `Passphrase` |
 | `set-max-peers.ps1 -Max <1-12>` | settings: max connected devices | registry `WifiMaxPeers` (DWORD); 9-12 is "bump it up" mode — **needs an elevated process** |
 | `set-enabled.ps1 -State on\|off` | settings: hotspot on/off switch | WinRT `StartTetheringAsync` / `StopTetheringAsync` |
+| `set-ultra.ps1 -State on\|off` | settings: **ultra mode** | closes every other app, stops heavy services, disables visual effects, keeps the hotspot up; records changes in `ultra.json` so `off` can restore them — `on` needs an elevated process |
 | `ShowspotCommon.ps1` | shared helpers | dot-sourced by the others |
 
 ## Where Windows keeps the hotspot settings

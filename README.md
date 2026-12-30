@@ -52,6 +52,24 @@ Click **Click here for settings** (on the dashboard or on an error screen) to op
   stepper then spans 1–12; click again to drop back to 8). Same admin requirement.
 - **Turn hotspot on/off** — WinRT `StartTetheringAsync` / `StopTetheringAsync`.
 
+### Ultra mode (hotspot only)
+
+Settings → **ULTRA MODE** — two-step: click, then **CONFIRM: CLOSE EVERYTHING** (disarms itself after 8 s without
+confirmation). Also available as `showspot.exe --ultra`. Engaging needs administrator rights.
+
+It strips the machine down to hotspot duty:
+
+- closes **every other app** in the session (explorer included)
+- stops heavy / unneeded services — Windows Search, SysMain, Spooler, Windows Update, Delivery Optimization,
+  telemetry, Xbox, UWP background services, smart card, camera/phone linkage… (nothing networking or
+  tethering related is touched: WlanSvc, icssvc, Dhcp, Dnscache, NlaSvc, Wcmsvc stay up)
+- switches Windows visual effects off (animations, transparency, full-window drag, shadows)
+- makes sure the hotspot is broadcasting, then keeps Showspot fullscreen on top
+- records everything it changed in `%LOCALAPPDATA%\Showspot\ultra.json`
+
+While ultra mode is on, `Esc` does not quit the app — it opens Settings, where **LEAVE ULTRA MODE** restarts the
+stopped services, restores the previous visual-effect values and relaunches explorer.
+
 ### Registry values used
 
 ```

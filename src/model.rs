@@ -61,6 +61,8 @@ pub struct StatusInfo {
     pub parent_ssid: String,
     pub computer_name: String,
     pub elevated: bool,
+    /// true while ultra mode is engaged (only the hotspot stays up)
+    pub ultra_active: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
