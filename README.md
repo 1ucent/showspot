@@ -16,10 +16,14 @@ reason code instead.
 | Panel | Filled in by | Contents |
 | --- | --- | --- |
 | `MY SSID IS: …` | `scripts/hotspot.ps1` | hotspot SSID, the parent network being repeated, a rounded-dot **transparent QR code** (`WIFI:T:WPA;S:…;P:…;;`) tinted with the theme |
-| `CONNECTED DEVICES:` | `scripts/hotspot.ps1` | device count + each peer's host name and MAC address |
-| `DATA STATISTICS` | `scripts/stats.ps1` | pie chart + legend of estimated per-device traffic |
-| `MORE INFO` | `scripts/info.ps1` | Wi-Fi adapter, link speed, driver, uptime, computer model, Windows version, hotspot password, max peer connections — **all auto-detected** |
+| `CONNECTED DEVICES:` | `scripts/hotspot.ps1` | device count + each peer's **actual name** (WinRT host name → reverse DNS → NetBIOS via `nbtstat` → name remembered in the analytics store) and MAC address |
+| `DATA STATISTICS` | `scripts/stats.ps1` | pie chart + legend of estimated per-device traffic, plus **All-time** totals from the analytics store |
+| `MORE INFO` | `scripts/info.ps1` | Wi-Fi adapter, link speed, driver, uptime, **battery % (and charging state)**, computer model, Windows version, hotspot password, max peer connections — **all auto-detected** |
 | Error screen | `scripts/status.ps1` | big status + error code when not broadcasting |
+
+On launch the app plays a short **first-start animation** (the SHOWSPOT wordmark rises in, then fades
+away) — click or press any key to skip it; `SHOWSPOT_INTRO_MS=<ms>` overrides its length (0 disables it).
+The exe, setup, shortcuts and window all carry the **branded QR-tile icon** (`assets/icon/showspot.ico`).
 
 ## Error codes
 
@@ -58,6 +62,32 @@ HKLM\SYSTEM\CurrentControlSet\Services\icssvc\Settings
 ```
 
 More detail in [`scripts/README.md`](scripts/README.md).
+
+### Analytics storage
+
+`scripts/stats.ps1` keeps a persistent analytics file at
+**`%LOCALAPPDATA%\Showspot\analytics.json`** (written atomically, last 100 sessions kept):
+
+```json
+{
+  "version": 1,
+  "first_seen": 1798639795,
+  "bytes_total": 17499,
+  "sessions": [
+    { "start": 1798639795, "end": null, "ssid": "Lovelier Link", "peak_clients": 2, "bytes": 17499, "devices": ["AA-BB-…"] }
+  ],
+  "devices": {
+    "AA-BB-CC-DD-EE-FF": { "name": "Pixel-7", "first_seen": 1798639800, "last_seen": 1798640000, "bytes_total": 1234, "sessions": 1 }
+  },
+  "days": { "2026-12-30": 17499 }
+}
+```
+
+- `sessions` — every broadcast: start/end timestamps, SSID, peak connected devices, bytes, MACs seen
+- `devices` — lifetime totals + the **remembered device names** used by the dashboard
+- `days` — bytes per calendar day (UTC-local date)
+- `bytes_total` — lifetime figure shown as `All-time: …` under the pie chart (session-level per-device
+  numbers stay in `usage.json`, as before)
 
 ## Scripts
 

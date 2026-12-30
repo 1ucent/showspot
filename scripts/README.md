@@ -9,9 +9,9 @@ them by hand — each prints a single JSON object.
 | --- | --- | --- |
 | `collect.ps1` | everything (one snapshot) | calls the four collectors below |
 | `status.ps1` | broadcast state + error screen | error codes: 0 ok, 1 disabled by owner, 2 failed to initialise network, 3 parent wifi unavailable |
-| `hotspot.ps1` | `MY SSID IS:` + QR payload + connected device list | SSID/passphrase come from the WinRT tethering API |
-| `stats.ps1` | `DATA STATISTICS` pie chart + legend | estimated per-device bytes, see below |
-| `info.ps1` | `MORE INFO` panel | adapter, MAC, driver, link speed, uptime, computer model, Windows version, password, max peers — all auto-detected |
+| `hotspot.ps1` | `MY SSID IS:` + QR payload + connected device list | SSID/passphrase from the WinRT tethering API; peer names resolved via WinRT host names → reverse DNS → NetBIOS (`nbtstat`) → remembered names from the analytics store |
+| `stats.ps1` | `DATA STATISTICS` pie chart + legend + `All-time:` line | per-device bytes (session ledger `usage.json`) and the persistent analytics store `analytics.json` (sessions, lifetime per-device totals, names, per-day bytes) |
+| `info.ps1` | `MORE INFO` panel | adapter, MAC, driver, link speed, uptime, **battery % / charging state** (WinRT battery report, `Win32_Battery` fallback), computer model, Windows version, password, max peers — all auto-detected |
 | `set-ssid.ps1 -Ssid <name>` | settings: hotspot name | WinRT `ConfigureAccessPointAsync` + registry `SSID` |
 | `set-password.ps1 -Password <pass>` | settings: hotspot password | WinRT `ConfigureAccessPointAsync` + registry `Passphrase` |
 | `set-max-peers.ps1 -Max <1-12>` | settings: max connected devices | registry `WifiMaxPeers` (DWORD); 9-12 is "bump it up" mode — **needs an elevated process** |

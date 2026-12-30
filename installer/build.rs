@@ -52,4 +52,18 @@ fn main() {
         generated.push_str("];\n");
     }
     fs::write(out_dir.join("payload_gen.rs"), generated).unwrap();
+
+    // Icon + version info for the setup executable.
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() == Ok("windows") {
+        println!("cargo:rerun-if-changed=../assets/icon/showspot.ico");
+        let mut res = winresource::WindowsResource::new();
+        res.set_icon("../assets/icon/showspot.ico");
+        res.set("FileDescription", "Showspot Setup");
+        res.set("ProductName", "Showspot");
+        res.set("LegalCopyright", "MIT licensed");
+        res.set("OriginalFilename", "ShowspotSetup.exe");
+        if let Err(err) = res.compile() {
+            println!("cargo:warning=icon/version resource not embedded: {err}");
+        }
+    }
 }

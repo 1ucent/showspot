@@ -101,6 +101,10 @@ pub struct MachineInfo {
     pub max_peers: u32,
     pub max_peers_registry: u32,
     pub parent_ssid: String,
+    /// -1 / absent when the machine has no battery
+    pub battery_percent: Option<i32>,
+    pub battery_state: String,
+    pub battery_charging: bool,
 }
 
 #[derive(Debug, Clone, Default, Deserialize)]
@@ -119,6 +123,9 @@ pub struct StatsInfo {
     pub session_active: bool,
     #[serde(deserialize_with = "de_one_or_many")]
     pub slices: Vec<SliceInfo>,
+    /// all-time bytes from the analytics store (%LOCALAPPDATA%\Showspot\analytics.json)
+    pub lifetime_bytes: u64,
+    pub sessions_count: u32,
 }
 
 /// JSON returned by the `set-*.ps1` settings scripts.

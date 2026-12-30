@@ -560,9 +560,15 @@ fn main() -> eframe::Result<()> {
         std::process::exit(if result.is_ok() { 0 } else { 1 });
     }
 
+    let icon = egui::IconData {
+        rgba: include_bytes!("../../assets/icon/icon_256.rgba").to_vec(),
+        width: 256,
+        height: 256,
+    };
     let options = eframe::NativeOptions {
         viewport: egui::ViewportBuilder::default()
             .with_title("Showspot Setup")
+            .with_icon(icon)
             .with_inner_size([680.0, 560.0])
             .with_resizable(false),
         ..Default::default()

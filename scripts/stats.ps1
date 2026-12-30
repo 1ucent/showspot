@@ -66,12 +66,52 @@ function Get-ShowspotHotspotAdapterTotal {
 }
 function Get-ShowspotStats {
     $now   = [int64]([DateTimeOffset]::UtcNow.ToUnixTimeSeconds())
-    $out   = [ordered]@{ estimated = $true; total_bytes = [int64]0; slices = @(); session_active = $false }
+    $today = (Get-Date).ToString('yyyy-MM-dd')
+    $out   = [ordered]@{
+        estimated      = $true
+        total_bytes    = [int64]0
+        slices         = @()
+        session_active = $false
+        lifetime_bytes = [int64]0
+        sessions_count = 0
+    }
     $total = Get-ShowspotHotspotAdapterTotal
     $clients = @()
     try { $clients = @(Get-ShowspotClients) } catch { }
     $ledger = Read-ShowspotUsageLedger
+    $onAir = ((Get-ShowspotTetheringState) -eq 'On')
 
+    # ---- analytics store: open/close the broadcast session ----------------
+    $analytics = Get-ShowspotAnalytics
+    if ($analytics.first_seen -eq 0) { $analytics.first_seen = $now }
+    $dirty = $false
+    $open = $null
+    if ($analytics.sessions.Count -gt 0) {
+        $last = $analytics.sessions[$analytics.sessions.Count - 1]
+        if ($null -eq $last.end) { $open = $last }
+    }
+    if ($onAir -and $null -eq $open) {
+        $ssid = ''
+        try {
+            $tmSession = Get-ShowspotTetheringManager
+            if ($null -ne $tmSession) { $ssid = [string]$tmSession.GetCurrentAccessPointConfiguration().Ssid }
+        } catch { }
+        $open = @{ start = $now; end = $null; ssid = $ssid; peak_clients = 0; bytes = [int64]0; devices = @() }
+        $analytics.sessions += $open
+        $dirty = $true
+    }
+    if (-not $onAir -and $null -ne $open) {
+        $isEmptyShort = ((($now - [int64]$open.start) -lt 20) -and (@($open.devices).Count -eq 0) -and ([int64]$open.bytes -eq 0))
+        if ($isEmptyShort) {
+            if ($analytics.sessions.Count -le 1) { $analytics.sessions = @() }
+            else { $analytics.sessions = @($analytics.sessions[0..($analytics.sessions.Count - 2)]) }
+        } else {
+            $open.end = $now
+        }
+        $dirty = $true
+    }
+
+    $shares = @{}
     if ($null -ne $total) {
         $out.session_active = $true
         if ($total -lt [int64]$ledger.session_total) {
@@ -114,6 +154,7 @@ function Get-ShowspotStats {
                 $ledger.devices[$mac].bytes    = [int64]$ledger.devices[$mac].bytes + $share
                 $ledger.devices[$mac].name     = [string]$cl.name
                 $ledger.devices[$mac].lastSeen = $now
+                $shares[$mac] = $share
             }
         }
 
@@ -123,6 +164,43 @@ function Get-ShowspotStats {
         }
         Save-ShowspotUsageLedger $ledger
     }
+
+    # ---- analytics store: lifetime per-device totals, names, days ---------
+    if ($onAir) {
+        foreach ($cl in $clients) {
+            $akey = ([string]$cl.mac) -replace ':', '-'
+            if (-not $akey) { continue }
+            if (-not $analytics.devices.ContainsKey($akey)) {
+                $analytics.devices[$akey] = @{ name = ''; first_seen = $now; last_seen = $now; bytes_total = [int64]0; sessions = 0 }
+                $dirty = $true
+            }
+            $adev = $analytics.devices[$akey]
+            if ($cl.name -and $adev.name -ne [string]$cl.name) { $adev.name = [string]$cl.name; $dirty = $true }
+            if ($adev.last_seen -ne $now) { $adev.last_seen = $now; $dirty = $true }
+            if ($null -ne $open -and (@($open.devices) -notcontains $akey)) {
+                $open.devices += $akey
+                $adev.sessions = [int]$adev.sessions + 1
+                $dirty = $true
+            }
+            $share = [int64]0
+            if ($shares.ContainsKey([string]$cl.mac)) { $share = [int64]$shares[[string]$cl.mac] }
+            if ($share -gt 0) {
+                $adev.bytes_total = [int64]$adev.bytes_total + $share
+                $analytics.bytes_total = [int64]$analytics.bytes_total + $share
+                if ($analytics.days.ContainsKey($today)) { $analytics.days[$today] = [int64]$analytics.days[$today] + $share }
+                else { $analytics.days[$today] = [int64]$share }
+                $dirty = $true
+            }
+        }
+        if ($null -ne $open) {
+            $newBytes = [int64]$ledger.session_total
+            if ([int64]$open.bytes -ne $newBytes) { $open.bytes = $newBytes; $dirty = $true }
+            if ([int]$open.peak_clients -lt $clients.Count) { $open.peak_clients = $clients.Count; $dirty = $true }
+        }
+    }
+    if ($dirty) { Save-ShowspotAnalytics $analytics }
+    $out.lifetime_bytes = [int64]$analytics.bytes_total
+    $out.sessions_count = [int]$analytics.sessions.Count
 
     $slices = @()
     foreach ($cl in $clients) {

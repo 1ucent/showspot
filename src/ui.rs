@@ -306,6 +306,10 @@ pub fn draw(app: &mut ShowspotApp, ctx: &egui::Context) {
             if app.settings_open {
                 draw_settings(app, ui, &painter, &sp);
             }
+
+            if let Some(t) = app.intro_progress() {
+                draw_intro(&painter, screen, &theme, t);
+            }
         });
 }
 /// Full-screen "WIFI OFF" / error-code screen from the second concept frame.
@@ -464,6 +468,15 @@ fn draw_dashboard(
         }
     }
 
+    // all-time totals from the analytics store
+    let all_time = format!(
+        "All-time: {} - {} session{}",
+        format_bytes(snap.stats.lifetime_bytes),
+        snap.stats.sessions_count,
+        if snap.stats.sessions_count == 1 { "" } else { "s" }
+    );
+    cv.text(DIV1_X + 18.0, 541.0, Align2::LEFT_TOP, &all_time, body, 12.5, dim);
+
     // ---------- column 3: MORE INFO ---------------------------------------
     let size = cv.fit("MORE INFO", heading, 40.0, 14.0, 253.0);
     cv.text(DIV2_X + 16.0, 8.0, Align2::LEFT_TOP, "MORE INFO", heading, size, text);
@@ -489,16 +502,27 @@ fn draw_dashboard(
     } else {
         info.computer_model.clone()
     };
+    let battery_row = match info.battery_percent {
+        Some(p) if p >= 0 => {
+            if info.battery_charging {
+                format!("Battery: {p}% (charging)")
+            } else {
+                format!("Battery: {p}%")
+            }
+        }
+        _ => String::new(),
+    };
     let rows = [
         format!("Adapter: {adapter}"),
         format!("Uptime: {}", format_uptime(info.uptime_seconds)),
+        battery_row,
         format!("Model: {model}"),
         format!("Password: {password}"),
         format!("Max peers: {max_peers}"),
     ];
     let mut iy = 60.0;
     for row in rows {
-        if row.trim_end().ends_with(':') {
+        if row.is_empty() || row.trim_end().ends_with(':') {
             continue;
         }
         iy = cv.paragraph(DIV2_X + 16.0, iy, &row, body, 13.5, 16.5, 250.0, text);
@@ -765,6 +789,72 @@ fn draw_settings(app: &mut ShowspotApp, ui: &mut Ui, painter: &Painter, sp: &Spa
             medium,
             11.0,
             dim,
+        );
+    }
+}
+
+/// First-start animation: the SHOWSPOT wordmark rises in over the gradient,
+/// then the overlay fades away to reveal the dashboard. `t` runs 0..1.
+fn draw_intro(painter: &Painter, rect: Rect, theme: &Theme, t: f32) {
+    let ease_out = |x: f32| 1.0 - (1.0 - x.clamp(0.0, 1.0)).powi(3);
+    let overlay_a = if t < 0.70 {
+        1.0
+    } else {
+        ((1.0 - t) / 0.30).clamp(0.0, 1.0)
+    };
+    let bands = 48;
+    for i in 0..bands {
+        let bt = i as f32 / (bands - 1) as f32;
+        let y0 = rect.top() + rect.height() * (i as f32 / bands as f32);
+        let y1 = rect.top() + rect.height() * ((i + 1) as f32 / bands as f32);
+        let c = crate::theme::lerp_rgb(theme.bg_top, theme.bg_bottom, bt);
+        let color = Color32::from_rgba_unmultiplied(c[0], c[1], c[2], (255.0 * overlay_a).round() as u8);
+        painter.rect_filled(
+            Rect::from_min_max(Pos2::new(rect.left(), y0), Pos2::new(rect.right(), y1 + 1.0)),
+            0.0,
+            color,
+        );
+    }
+
+    let sp = Space::new(rect);
+    let cv = Canvas { painter, sp: &sp };
+    let enter = ease_out((t / 0.42).clamp(0.0, 1.0));
+    let rise = (1.0 - enter) * 44.0;
+    let logo_size = 120.0 * (0.93 + 0.07 * enter);
+    let logo_alpha = (255.0 * overlay_a).round() as u8;
+    cv.text(
+        500.0,
+        250.0 + rise,
+        Align2::CENTER_CENTER,
+        "SHOWSPOT",
+        fonts::HEADING,
+        logo_size,
+        theme.text_with_alpha(logo_alpha),
+    );
+
+    let sweep = ease_out(((t - 0.10) / 0.45).clamp(0.0, 1.0));
+    if sweep > 0.01 {
+        let half = 150.0 * sweep;
+        cv.hline(
+            500.0 - half,
+            500.0 + half,
+            300.0 + rise * 0.4,
+            2.0,
+            theme.text_with_alpha((210.0 * overlay_a).round() as u8),
+        );
+    }
+
+    let sub_t = ((t - 0.16) / 0.26).clamp(0.0, 1.0);
+    if sub_t > 0.0 {
+        let sub_color = theme.text_with_alpha((225.0 * sub_t * overlay_a).round() as u8);
+        cv.text(
+            500.0,
+            324.0 + rise,
+            Align2::CENTER_CENTER,
+            "HOTSPOT DASHBOARD",
+            fonts::BODY_MEDIUM,
+            16.0,
+            sub_color,
         );
     }
 }

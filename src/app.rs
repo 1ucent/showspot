@@ -15,6 +15,9 @@ use crate::ui;
 pub const MAX_PEERS_STANDARD: u32 = 8;
 pub const MAX_PEERS_BUMPED: u32 = 12;
 
+/// Length of the first-start animation.
+const INTRO_MS: u64 = 1700;
+
 /// A settings change requested from the settings overlay.
 #[derive(Debug, Clone)]
 pub enum Action {
@@ -55,6 +58,7 @@ pub struct ShowspotApp {
     started_at: Instant,
     fullscreen_sent: bool,
     fullscreen_done: bool,
+    intro_skipped: bool,
 }
 
 fn config_path() -> Option<PathBuf> {
@@ -118,7 +122,32 @@ impl ShowspotApp {
             started_at: Instant::now(),
             fullscreen_sent: false,
             fullscreen_done: false,
+            intro_skipped: false,
         }
+    }
+
+    /// 0..1 progress of the first-start animation; None once it is over or skipped.
+    pub fn intro_progress(&self) -> Option<f32> {
+        if self.intro_skipped {
+            return None;
+        }
+        // SHOWSPOT_INTRO_MS lets screenshots/tests stretch or skip the animation.
+        let total = std::env::var("SHOWSPOT_INTRO_MS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(INTRO_MS);
+        if total == 0 {
+            return None;
+        }
+        let ms = self.started_at.elapsed().as_millis() as u64;
+        if ms >= total {
+            return None;
+        }
+        Some((ms as f32 / total as f32).clamp(0.0, 1.0))
+    }
+
+    pub fn skip_intro(&mut self) {
+        self.intro_skipped = true;
     }
 
     /// Some desktop shells ignore the creation-time fullscreen request, so ask
@@ -288,7 +317,19 @@ impl eframe::App for ShowspotApp {
         self.setup_window(ctx);
         self.pump();
 
-        if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
+        if self.intro_progress().is_some() {
+            // The first-start animation can be skipped with any key or click.
+            let pressed = ctx.input(|i| {
+                i.pointer.any_pressed()
+                    || i.key_pressed(egui::Key::Escape)
+                    || i.key_pressed(egui::Key::Space)
+                    || i.key_pressed(egui::Key::Enter)
+            });
+            if pressed {
+                self.skip_intro();
+            }
+            ctx.request_repaint();
+        } else if ctx.input(|i| i.key_pressed(egui::Key::Escape)) {
             if self.settings_open {
                 self.settings_open = false;
             } else {

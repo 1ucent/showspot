@@ -21,6 +21,9 @@ function Get-ShowspotInfo {
         max_peers           = 0
         max_peers_registry  = 0
         parent_ssid         = ''
+        battery_percent     = -1
+        battery_state       = ''
+        battery_charging    = $false
     }
 
     # Adapter: the interface tethering publishes on (PreferredPublicInterface), else the Wi-Fi NIC.
@@ -77,6 +80,33 @@ function Get-ShowspotInfo {
         $parent = Get-ShowspotParentConnection
         $out.parent_ssid = [string]$parent.Ssid
     } catch { }
+
+    # Battery: WinRT aggregate battery report, Win32_Battery as fallback.
+    try {
+        [Windows.Devices.Power.Battery, Windows.Devices.Power, ContentType = WindowsRuntime] | Out-Null
+        $agg = [Windows.Devices.Power.Battery]::AggregateBattery
+        $report = $agg.GetReport()
+        $remain = $report.RemainingCapacityInMilliwattHours
+        $full = $report.FullChargeCapacityInMilliwattHours
+        if ($null -ne $remain -and $null -ne $full -and [double]$full -gt 0) {
+            $pct = [int][math]::Round(100.0 * [double]$remain / [double]$full)
+            if ($pct -lt 0) { $pct = 0 }
+            if ($pct -gt 100) { $pct = 100 }
+            $out.battery_percent = $pct
+            $out.battery_state = [string]$report.Status
+            $out.battery_charging = ($out.battery_state -eq 'Charging')
+        }
+    } catch { }
+    if ($out.battery_percent -lt 0) {
+        try {
+            $batt = Get-CimInstance -ClassName Win32_Battery -ErrorAction Stop | Select-Object -First 1
+            if ($null -ne $batt) {
+                $out.battery_percent = [int]$batt.EstimatedChargeRemaining
+                $out.battery_charging = ($batt.BatteryStatus -ge 6 -and $batt.BatteryStatus -le 9)
+                if ($out.battery_charging) { $out.battery_state = 'Charging' } else { $out.battery_state = 'Discharging' }
+            }
+        } catch { }
+    }
 
     return $out
 }

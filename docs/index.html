@@ -10,6 +10,7 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -56,15 +57,19 @@
         </article>
         <article class="card">
           <h3>CONNECTED DEVICES</h3>
-          <p>Friendly host name and MAC address of every peer, straight from the Windows tethering service.</p>
+          <p>Each peer's <strong>actual device name</strong> — from the Windows tethering service, reverse DNS or NetBIOS, and remembered for next time — plus its MAC address.</p>
         </article>
         <article class="card">
           <h3>DATA STATISTICS</h3>
-          <p>A pie chart of estimated per-device traffic, tracked from the hotspot interface's own byte counters.</p>
+          <p>A pie chart of estimated per-device traffic from the hotspot interface's byte counters, and an <strong>All-time</strong> line fed by the analytics store (<code>%LOCALAPPDATA%\Showspot\analytics.json</code>: sessions, per-device lifetime totals, per-day bytes).</p>
         </article>
         <article class="card">
           <h3>MORE INFO</h3>
-          <p>Wi-Fi adapter, link speed, driver, system uptime, computer model, hotspot password and max peer count — all auto-detected, nothing hard-coded.</p>
+          <p>Wi-Fi adapter, link speed, driver, uptime, <strong>battery %</strong> (with charging state), computer model, hotspot password and max peer count — all auto-detected, nothing hard-coded.</p>
+        </article>
+        <article class="card">
+          <h3>FIRST-START INTRO</h3>
+          <p>On launch the SHOWSPOT wordmark rises in over the theme gradient and fades away to reveal the dashboard. Click or press any key to skip.</p>
         </article>
         <article class="card">
           <h3>SETTINGS</h3>
