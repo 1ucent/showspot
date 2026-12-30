@@ -58,7 +58,7 @@ def build(size=256):
 def main():
     os.makedirs(ICON_DIR, exist_ok=True)
     os.makedirs(DOCS_DIR, exist_ok=True)
-    docs_root = os.path.dirname(DOCS_DIR)
+    docs_root = os.path.dirname(DOCS_DIR)  # docs/
     big = build(256)
     ico = os.path.join(ICON_DIR, "showspot.ico")
     ico_sizes = [(16, 16), (24, 24), (32, 32), (48, 48), (64, 64), (128, 128), (256, 256)]
@@ -66,13 +66,13 @@ def main():
     with open(os.path.join(ICON_DIR, "icon_256.rgba"), "wb") as fh:
         fh.write(big.tobytes())
     big.resize((64, 64), Image.LANCZOS).save(os.path.join(DOCS_DIR, "favicon.png"))
-    big.save(os.path.join(DOCS_DIR, "favicon.ico"), format="ICO", sizes=ico_sizes)
-    big.resize((180, 180), Image.LANCZOS).save(os.path.join(DOCS_DIR, "apple-touch-icon.png"))
-    big.resize((512, 512), Image.LANCZOS).save(os.path.join(DOCS_DIR, "icon-512.png"))
+    big.save(os.path.join(docs_root, "favicon.ico"), format="ICO", sizes=ico_sizes)
+    big.resize((180, 180), Image.LANCZOS).save(os.path.join(docs_root, "apple-touch-icon.png"))
+    big.resize((512, 512), Image.LANCZOS).save(os.path.join(docs_root, "icon-512.png"))
     big.save(os.path.join(ICON_DIR, "icon_256.png"))
     print("wrote", ico)
     print("wrote icon_256.rgba", len(big.tobytes()), "bytes")
-    print("wrote docs/assets/favicon.png, docs/favicon.ico, docs/apple-touch-icon.png, docs/icon-512.png")
+    print("wrote docs/assets/favicon.png + docs/favicon.ico, docs/apple-touch-icon.png, docs/icon-512.png")
 
 
 if __name__ == "__main__":
