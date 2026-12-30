@@ -216,7 +216,11 @@ fn gradient(painter: &Painter, rect: Rect, top: [u8; 3], bottom: [u8; 3]) {
     }
 }
 
+/// Pie chart as a triangle-fan mesh: works for any slice size (including a
+/// single 100% slice, which a convex polygon cannot represent) and blends
+/// cleanly with translucent themes.
 fn pie(painter: &Painter, center: Pos2, radius: f32, slices: &[(f32, Color32)]) {
+    let mut mesh = egui::Mesh::default();
     let mut start = -std::f32::consts::FRAC_PI_2;
     for (share, color) in slices {
         let sweep = (share * std::f32::consts::TAU).clamp(0.0, std::f32::consts::TAU);
@@ -224,15 +228,20 @@ fn pie(painter: &Painter, center: Pos2, radius: f32, slices: &[(f32, Color32)]) 
             continue;
         }
         let steps = ((sweep * 22.0).ceil() as usize).max(3);
-        let mut points = Vec::with_capacity(steps + 2);
-        points.push(center);
+        let center_idx = mesh.vertices.len() as u32;
+        mesh.colored_vertex(center, *color);
+        let rim_start = center_idx + 1;
         for i in 0..=steps {
             let angle = start + sweep * (i as f32 / steps as f32);
-            points.push(center + Vec2::new(angle.cos(), angle.sin()) * radius);
+            let point = center + Vec2::new(angle.cos(), angle.sin()) * radius;
+            mesh.colored_vertex(point, *color);
         }
-        painter.add(egui::Shape::convex_polygon(points, *color, Stroke::NONE));
+        for i in 0..steps as u32 {
+            mesh.add_triangle(center_idx, rim_start + i, rim_start + i + 1);
+        }
         start += sweep;
     }
+    painter.add(egui::Shape::Mesh(mesh.into()));
 }
 /// Clickable, underlined "Click here for settings" label.
 #[allow(clippy::too_many_arguments)]
@@ -475,7 +484,7 @@ fn draw_dashboard(
         snap.stats.sessions_count,
         if snap.stats.sessions_count == 1 { "" } else { "s" }
     );
-    cv.text(DIV1_X + 18.0, 541.0, Align2::LEFT_TOP, &all_time, body, 12.5, dim);
+    cv.text(DIV1_X + 18.0, 543.0, Align2::LEFT_TOP, &all_time, body, 12.5, dim);
 
     // ---------- column 3: MORE INFO ---------------------------------------
     let size = cv.fit("MORE INFO", heading, 40.0, 14.0, 253.0);
@@ -838,7 +847,7 @@ fn draw_intro(painter: &Painter, rect: Rect, theme: &Theme, t: f32) {
         cv.hline(
             500.0 - half,
             500.0 + half,
-            300.0 + rise * 0.4,
+            308.0 + rise * 0.4,
             2.0,
             theme.text_with_alpha((210.0 * overlay_a).round() as u8),
         );
@@ -849,7 +858,7 @@ fn draw_intro(painter: &Painter, rect: Rect, theme: &Theme, t: f32) {
         let sub_color = theme.text_with_alpha((225.0 * sub_t * overlay_a).round() as u8);
         cv.text(
             500.0,
-            324.0 + rise,
+            336.0 + rise,
             Align2::CENTER_CENTER,
             "HOTSPOT DASHBOARD",
             fonts::BODY_MEDIUM,

@@ -1,4 +1,5 @@
-#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+// No console window in any build (debug or release).
+#![windows_subsystem = "windows"]
 
 mod app;
 mod fonts;
@@ -20,15 +21,15 @@ fn main() -> eframe::Result<()> {
         height: 256,
     };
 
-    let mut viewport = egui::ViewportBuilder::default()
+    // The app opens as a normal window (the app centres it and plays the intro),
+    // then the window choreography in ShowspotApp::setup_window takes it fullscreen.
+    let inner_size = if windowed { [1280.0, 720.0] } else { [960.0, 540.0] };
+    let viewport = egui::ViewportBuilder::default()
         .with_title("Showspot")
         .with_icon(icon)
-        .with_inner_size([1280.0, 720.0])
-        .with_min_inner_size([800.0, 450.0])
-        .with_decorations(windowed);
-    if !windowed {
-        viewport = viewport.with_fullscreen(true);
-    }
+        .with_inner_size(inner_size)
+        .with_min_inner_size([640.0, 360.0])
+        .with_decorations(true);
 
     let options = eframe::NativeOptions {
         viewport,

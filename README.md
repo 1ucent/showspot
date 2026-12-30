@@ -21,9 +21,11 @@ reason code instead.
 | `MORE INFO` | `scripts/info.ps1` | Wi-Fi adapter, link speed, driver, uptime, **battery % (and charging state)**, computer model, Windows version, hotspot password, max peer connections — **all auto-detected** |
 | Error screen | `scripts/status.ps1` | big status + error code when not broadcasting |
 
-On launch the app plays a short **first-start animation** (the SHOWSPOT wordmark rises in, then fades
-away) — click or press any key to skip it; `SHOWSPOT_INTRO_MS=<ms>` overrides its length (0 disables it).
-The exe, setup, shortcuts and window all carry the **branded QR-tile icon** (`assets/icon/showspot.ico`).
+On launch Showspot opens a **centred window**, plays a short **first-start animation** (the SHOWSPOT
+wordmark rises in, then fades away — click or press any key to skip it; `SHOWSPOT_INTRO_MS=<ms>` overrides
+its length, 0 disables it) and then switches to **fullscreen**. After 4 s without input the mouse cursor
+hides itself. The exe, setup, shortcuts and window all carry the **branded QR-tile icon**
+(`assets/icon/showspot.ico`).
 
 ## Error codes
 
@@ -137,8 +139,8 @@ Prefer a zip? The release also ships `showspot-<version>-windows-x64.zip` — un
 ## Running
 
 ```powershell
-showspot.exe             # fullscreen dashboard (Esc to quit)
-showspot.exe --windowed  # normal window, handy while developing
+showspot.exe             # centred intro window -> fullscreen dashboard (Esc to quit)
+showspot.exe --windowed  # normal window (centred), handy while developing
 ```
 
 The app is a Rust + `eframe`/`egui` program. Release layout:

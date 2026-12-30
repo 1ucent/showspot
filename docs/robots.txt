@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://showspot.novaris.icu/sitemap.xml

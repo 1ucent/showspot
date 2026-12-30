@@ -18,6 +18,16 @@ pub const MAX_PEERS_BUMPED: u32 = 12;
 /// Length of the first-start animation.
 const INTRO_MS: u64 = 1700;
 
+/// Window lifecycle for the fullscreen mode: a centred window plays the intro,
+/// then the app switches to fullscreen (with a manual borderless fallback for
+/// shells that ignore the fullscreen request).
+#[derive(PartialEq)]
+enum WindowStage {
+    Centered,
+    Fullscreen,
+    Done,
+}
+
 /// A settings change requested from the settings overlay.
 #[derive(Debug, Clone)]
 pub enum Action {
@@ -56,9 +66,12 @@ pub struct ShowspotApp {
     ctx: egui::Context,
 
     started_at: Instant,
-    fullscreen_sent: bool,
-    fullscreen_done: bool,
+    window_stage: WindowStage,
+    centered: bool,
+    fullscreen_started: Option<Instant>,
     intro_skipped: bool,
+    last_input: Instant,
+    cursor_hidden: bool,
 }
 
 fn config_path() -> Option<PathBuf> {
@@ -120,10 +133,22 @@ impl ShowspotApp {
             apply_tx,
             ctx: cc.egui_ctx.clone(),
             started_at: Instant::now(),
-            fullscreen_sent: false,
-            fullscreen_done: false,
+            window_stage: WindowStage::Centered,
+            centered: false,
+            fullscreen_started: None,
             intro_skipped: false,
+            last_input: Instant::now(),
+            cursor_hidden: false,
         }
+    }
+
+    /// Length of the intro in ms; `SHOWSPOT_INTRO_MS` lets screenshots/tests
+    /// stretch or disable it (0 = off).
+    fn intro_total_ms() -> u64 {
+        std::env::var("SHOWSPOT_INTRO_MS")
+            .ok()
+            .and_then(|v| v.parse::<u64>().ok())
+            .unwrap_or(INTRO_MS)
     }
 
     /// 0..1 progress of the first-start animation; None once it is over or skipped.
@@ -131,11 +156,7 @@ impl ShowspotApp {
         if self.intro_skipped {
             return None;
         }
-        // SHOWSPOT_INTRO_MS lets screenshots/tests stretch or skip the animation.
-        let total = std::env::var("SHOWSPOT_INTRO_MS")
-            .ok()
-            .and_then(|v| v.parse::<u64>().ok())
-            .unwrap_or(INTRO_MS);
+        let total = Self::intro_total_ms();
         if total == 0 {
             return None;
         }
@@ -150,46 +171,91 @@ impl ShowspotApp {
         self.intro_skipped = true;
     }
 
-    /// Some desktop shells ignore the creation-time fullscreen request, so ask
-    /// again once the event loop runs and fall back to covering the monitor
-    /// manually (borderless, always on top) if that still does not stick.
+    /// Window choreography for the fullscreen mode:
+    ///   1. spawn as a centred window (design aspect) while the intro plays,
+    ///   2. switch to fullscreen once the intro ends,
+    ///   3. if the shell ignores the fullscreen request, cover the monitor
+    ///      manually (borderless, always on top) — trust the covered rect, not
+    ///      the fullscreen flag.
     fn setup_window(&mut self, ctx: &egui::Context) {
-        if self.windowed || self.fullscreen_done {
+        if matches!(self.window_stage, WindowStage::Done) {
             return;
         }
-        let elapsed = self.started_at.elapsed();
-        let (inner_rect, monitor, fullscreen) = ctx.input(|i| {
+        let (inner_rect, monitor) = ctx.input(|i| {
             let viewport = i.viewport();
-            (viewport.inner_rect, viewport.monitor_size, viewport.fullscreen)
+            (viewport.inner_rect, viewport.monitor_size)
         });
 
-        // Trust what the window actually covers, not the fullscreen flag: some
-        // desktop shells accept the flag and leave the window at its old size.
-        if let (Some(rect), Some(monitor)) = (inner_rect, monitor) {
-            if monitor.x > 1.0 && monitor.y > 1.0 && rect.width() >= monitor.x - 1.0 && rect.height() >= monitor.y - 1.0 {
-                self.fullscreen_done = true;
-                return;
-            }
+        // Safety valve: never stay in a setup stage longer than the intro + 4s.
+        if self.started_at.elapsed() > Duration::from_millis(4000 + Self::intro_total_ms()) {
+            self.window_stage = WindowStage::Done;
+            return;
         }
 
-        if elapsed > Duration::from_millis(250) && !self.fullscreen_sent {
-            ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
-            self.fullscreen_sent = true;
-        }
-        if elapsed > Duration::from_millis(1500) && fullscreen.is_some() {
-            if let Some(monitor) = monitor {
-                if monitor.x > 1.0 && monitor.y > 1.0 {
-                    ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(false));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(0.0, 0.0)));
-                    ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(monitor));
-                    self.fullscreen_done = true;
+        if self.windowed {
+            // Plain window mode: just centre the window once.
+            if !self.centered {
+                if let (Some(rect), Some(mon)) = (inner_rect, monitor) {
+                    if mon.x > 1.0 && mon.y > 1.0 {
+                        let w = rect.width().min(mon.x);
+                        let h = rect.height().min(mon.y);
+                        let x = ((mon.x - w) * 0.5).max(0.0);
+                        let y = ((mon.y - h) * 0.5).max(0.0);
+                        ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
+                        self.centered = true;
+                        self.window_stage = WindowStage::Done;
+                    }
                 }
             }
+            ctx.request_repaint_after(Duration::from_millis(120));
+            return;
         }
-        if elapsed < Duration::from_millis(2500) {
-            ctx.request_repaint();
+
+        match self.window_stage {
+            WindowStage::Centered => {
+                if !self.centered {
+                    if let Some(mon) = monitor {
+                        if mon.x > 1.0 && mon.y > 1.0 {
+                            let w = (mon.x * 0.62).clamp(640.0, 1120.0);
+                            let h = (w * 562.0 / 1000.0).min(mon.y * 0.9);
+                            let x = ((mon.x - w) * 0.5).max(0.0);
+                            let y = ((mon.y - h) * 0.5).max(0.0);
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(egui::Vec2::new(w, h)));
+                            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(x, y)));
+                            self.centered = true;
+                        }
+                    }
+                }
+                if self.intro_progress().is_none() {
+                    // Intro done (or skipped): take over the screen.
+                    ctx.send_viewport_cmd(egui::ViewportCommand::Fullscreen(true));
+                    self.fullscreen_started = Some(Instant::now());
+                    self.window_stage = WindowStage::Fullscreen;
+                }
+            }
+            WindowStage::Fullscreen => {
+                if let (Some(rect), Some(mon)) = (inner_rect, monitor) {
+                    if mon.x > 1.0 && mon.y > 1.0 && rect.width() >= mon.x - 1.0 && rect.height() >= mon.y - 1.0 {
+                        self.window_stage = WindowStage::Done;
+                        return;
+                    }
+                }
+                let started = self.fullscreen_started.unwrap_or_else(Instant::now);
+                if started.elapsed() > Duration::from_millis(1200) {
+                    if let Some(mon) = monitor {
+                        if mon.x > 1.0 && mon.y > 1.0 {
+                            ctx.send_viewport_cmd(egui::ViewportCommand::Decorations(false));
+                            ctx.send_viewport_cmd(egui::ViewportCommand::WindowLevel(egui::WindowLevel::AlwaysOnTop));
+                            ctx.send_viewport_cmd(egui::ViewportCommand::OuterPosition(egui::pos2(0.0, 0.0)));
+                            ctx.send_viewport_cmd(egui::ViewportCommand::InnerSize(mon));
+                            self.window_stage = WindowStage::Done;
+                        }
+                    }
+                }
+            }
+            WindowStage::Done => {}
         }
+        ctx.request_repaint_after(Duration::from_millis(120));
     }
 
     pub fn current_theme(&self) -> &'static crate::theme::Theme {
@@ -335,6 +401,23 @@ impl eframe::App for ShowspotApp {
             } else {
                 ctx.send_viewport_cmd(egui::ViewportCommand::Close);
             }
+        }
+
+        // Idle polish: hide the mouse cursor on the fullscreen dashboard after 4s without input.
+        let active = ctx.input(|i| {
+            i.pointer.delta() != egui::Vec2::ZERO || i.pointer.any_pressed() || !i.events.is_empty()
+        });
+        if active {
+            self.last_input = Instant::now();
+        }
+        let want_hidden = !self.windowed
+            && matches!(self.window_stage, WindowStage::Done)
+            && !self.settings_open
+            && self.intro_progress().is_none()
+            && self.last_input.elapsed() > Duration::from_secs(4);
+        if want_hidden != self.cursor_hidden {
+            self.cursor_hidden = want_hidden;
+            ctx.send_viewport_cmd(egui::ViewportCommand::CursorVisible(!want_hidden));
         }
 
         ui::draw(self, ctx);

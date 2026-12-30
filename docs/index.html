@@ -4,14 +4,35 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Showspot — the fullscreen idle screen for Windows Mobile Hotspot</title>
-  <meta name="description" content="Showspot turns your Windows laptop into a beautiful hotspot sign: SSID, transparent QR code, connected devices, data statistics and auto-detected machine info — fullscreen, whenever you are broadcasting.">
-  <meta property="og:title" content="Showspot">
-  <meta property="og:description" content="A minimalistic fullscreen idle screen for Windows Mobile Hotspot.">
+  <meta name="description" content="Showspot turns your Windows laptop into a beautiful hotspot sign: SSID, transparent QR code, connected devices, data statistics, battery and auto-detected machine info — fullscreen, whenever you are broadcasting.">
+  <meta name="theme-color" content="#f7d26e">
+  <meta name="color-scheme" content="light">
+  <meta name="robots" content="index,follow">
+  <link rel="canonical" href="https://showspot.novaris.icu/">
+
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Showspot">
+  <meta property="og:url" content="https://showspot.novaris.icu/">
+  <meta property="og:title" content="Showspot — the fullscreen idle screen for Windows Mobile Hotspot">
+  <meta property="og:description" content="A minimalistic fullscreen dashboard for Windows Mobile Hotspot: SSID + transparent QR code, connected devices, data statistics, battery and auto-detected machine info.">
+  <meta property="og:image" content="https://showspot.novaris.icu/assets/screenshot.png">
+  <meta property="og:image:width" content="1536">
+  <meta property="og:image:height" content="1024">
+  <meta property="og:image:alt" content="The Showspot dashboard showing the hotspot SSID, QR code, connected devices, data statistics and machine info">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="Showspot — the fullscreen idle screen for Windows Mobile Hotspot">
+  <meta name="twitter:description" content="A minimalistic fullscreen dashboard for Windows Mobile Hotspot: SSID + transparent QR code, connected devices, data statistics and auto-detected machine info.">
+  <meta name="twitter:image" content="https://showspot.novaris.icu/assets/screenshot.png">
+
+  <link rel="icon" href="/favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" href="/assets/favicon.png" sizes="64x64">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <link rel="manifest" href="/site.webmanifest">
+
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Anton&family=Barlow+Condensed:wght@400;500;600&display=swap" rel="stylesheet">
-  <link rel="icon" type="image/png" href="assets/favicon.png">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header class="hero">
@@ -33,15 +54,17 @@
         Wi-Fi hotspot — the network name, a stylised transparent QR code, who is connected, how much data they
         used, and auto-detected machine info. All in one glance, from across the room.</p>
       <div class="cta">
-        <a class="btn primary" href="https://github.com/1ucent/showspot/releases/latest">Download for Windows</a>
-        <a class="btn ghost" href="https://github.com/1ucent/showspot">Read the source</a>
+        <a class="btn primary" href="https://github.com/1ucent/showspot/releases/latest/download/ShowspotSetup.exe">Download installer</a>
+        <a class="btn ghost" href="https://github.com/1ucent/showspot/releases/latest/download/showspot-windows-x64.zip">Portable zip</a>
+        <a class="btn ghost" href="https://github.com/1ucent/showspot">Source</a>
       </div>
     </div>
   </header>
 
   <main>
     <section class="shot">
-      <img src="assets/screenshot.png" alt="Showspot dashboard showing SSID, QR code, connected devices, data statistics and machine info">
+      <img src="/assets/screenshot.png" width="1536" height="1024" decoding="async"
+           alt="Showspot dashboard showing SSID, QR code, connected devices, data statistics, battery and machine info">
     </section>
 
     <section id="features" class="section">
@@ -151,24 +174,28 @@
     <section id="download" class="section alt">
       <h2>DOWNLOAD</h2>
       <p class="lead">Windows 10 or 11 with Mobile Hotspot support (a Wi-Fi adapter that speaks Wi-Fi Direct,
-        like the Intel AX201 in the reference laptop). Grab the latest build from
+        like the Intel AX201 in the reference laptop). Get the latest build straight from
         <a href="https://github.com/1ucent/showspot/releases/latest">GitHub Releases</a>:</p>
       <ul class="bullets">
-        <li><strong>Installer</strong> — run <code>ShowspotSetup-&lt;version&gt;.exe</code>: per-user install to
+        <li><strong><a href="https://github.com/1ucent/showspot/releases/latest/download/ShowspotSetup.exe">ShowspotSetup.exe</a></strong> — per-user install to
           <code>%LOCALAPPDATA%\Programs\Showspot</code> (no admin needed), Start Menu + optional desktop shortcut,
           an uninstall entry in <em>Settings → Apps</em>, and an optional “start when I sign in”.</li>
         <li><strong>Silent install</strong> — <code>ShowspotSetup.exe --silent --desktop --startup --log install.log</code>.</li>
-        <li><strong>Portable</strong> — or unzip <code>showspot-&lt;version&gt;-windows-x64.zip</code> anywhere and run <code>showspot.exe</code>.</li>
-        <li><strong>Fullscreen</strong> by default — <code>showspot.exe --windowed</code> for a normal window.</li>
-        <li><strong>Esc</strong> closes the settings panel, then Showspot.</li>
+        <li><strong><a href="https://github.com/1ucent/showspot/releases/latest/download/showspot-windows-x64.zip">showspot-windows-x64.zip</a></strong> — portable: unzip anywhere and run <code>showspot.exe</code>.</li>
+        <li><strong>Fullscreen</strong> by default — Showspot opens a centred window, plays a short SHOWSPOT intro
+          (click or press any key to skip), then goes fullscreen; <code>showspot.exe --windowed</code> keeps it a window.</li>
+        <li><strong>Esc</strong> closes the settings panel, then Showspot. The cursor hides itself after 4 s of idle.</li>
         <li><strong>Settings</strong>: click <em>Click here for settings</em> on the dashboard (or on an error screen).</li>
         <li><strong>Admin tip</strong>: run as administrator (or use <em>Relaunch as admin</em> in settings) to write
           the registry values <code>SSID</code>, <code>Passphrase</code> and <code>WifiMaxPeers</code>.</li>
         <li><strong>From source</strong>: <code>cargo build --release</code> with Rust (the repo ships the app, the
           scripts and the bundled OFL fonts).</li>
       </ul>
+      <p class="lead small">Release notes for every version live on the
+        <a href="https://github.com/1ucent/showspot/releases">releases page</a>.</p>
       <figure class="setup-shot">
-        <img src="assets/screenshot-setup.png" alt="Showspot Setup installer window">
+        <img src="/assets/screenshot-setup.png" width="686" height="589" loading="lazy" decoding="async"
+             alt="Showspot Setup installer window with install location, desktop shortcut, startup and launch options">
       </figure>
     </section>
   </main>

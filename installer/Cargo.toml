@@ -1,6 +1,6 @@
 [package]
 name = "showspot-setup"
-version = "0.3.0"
+version = "0.3.1"
 edition = "2021"
 description = "Installer for Showspot"
 license = "MIT"
@@ -16,4 +16,5 @@ eframe = { version = "0.32", default-features = false, features = ["glow", "defa
 
 [build-dependencies]
 winresource = "0.1"
+
 

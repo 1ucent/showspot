@@ -15,7 +15,7 @@ fn main() {
     }
     let mut res = winresource::WindowsResource::new();
     res.set_icon("assets/icon/showspot.ico");
-    res.set("FileDescription", "Showspot - hotspot dashboard");
+    res.set("FileDescription", "Showspot");
     res.set("ProductName", "Showspot");
     res.set("LegalCopyright", "MIT licensed");
     res.set("OriginalFilename", "showspot.exe");

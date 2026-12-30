@@ -51,6 +51,13 @@ $zip = Join-Path $dist "showspot-$version-windows-x64.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path (Join-Path $portable '*') -DestinationPath $zip
 
+# Stable unversioned aliases for the site's "latest" download links:
+#   https://github.com/1ucent/showspot/releases/latest/download/ShowspotSetup.exe
+#   https://github.com/1ucent/showspot/releases/latest/download/showspot-windows-x64.zip
+Copy-Item $setup (Join-Path $dist 'ShowspotSetup.exe') -Force
+Copy-Item $zip (Join-Path $dist 'showspot-windows-x64.zip') -Force
+
 "Built:"
 "  $setup ($([math]::Round((Get-Item $setup).Length / 1MB, 2)) MB)"
 "  $zip ($([math]::Round((Get-Item $zip).Length / 1MB, 2)) MB)"
+"  aliases: dist\ShowspotSetup.exe, dist\showspot-windows-x64.zip"
